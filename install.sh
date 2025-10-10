@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env sh
 set -e
 
 REPO_URL="https://github.com/Katestheimeno/nvim_minimal.git"
@@ -18,51 +18,55 @@ else
   OS="unknown"
 fi
 
-if [[ "$OS" != "ubuntu" && "$OS" != "debian" ]]; then
-  echo "⚠️  Non-Ubuntu system detected ($OS). Will attempt AppImage install..."
-  INSTALL_APPIMAGE=true
+# --- Determine install method ---
+if [ "$OS" = "ubuntu" ] || [ "$OS" = "debian" ]; then
+  echo "🐧 Ubuntu/Debian detected. Installing Neovim via apt..."
+  INSTALL_METHOD="apt"
 else
-  INSTALL_APPIMAGE=false
+  echo "⚠️  Non-Ubuntu/Debian system detected ($OS). Will attempt AppImage install..."
+  INSTALL_METHOD="appimage"
 fi
 
 # --- Check if running as root ---
-if [ "$EUID" -eq 0 ]; then
+if [ "$(id -u)" -eq 0 ]; then
   echo "⚠️  Please don't run this script as root. Exiting..."
   exit 1
 fi
 
-# --- Install dependencies ---
-install_dependencies() {
-  if $INSTALL_APPIMAGE; then
-    echo "⬇️  Installing dependencies (curl, fuse)..."
-    sudo apt update -y
-    sudo apt install -y curl fuse libfuse2 git
+# --- Helper for running commands with sudo if needed ---
+run_cmd() {
+  if command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
   else
-    echo "⬇️  Installing dependencies (git)..."
-    sudo apt update -y
-    sudo apt install -y git
+    "$@"
   fi
 }
 
-# --- Install Neovim (AppImage or APT) ---
+# --- Install Neovim ---
 install_neovim() {
-  if $INSTALL_APPIMAGE; then
+  if [ "$INSTALL_METHOD" = "apt" ]; then
+    echo "⬇️  Installing Neovim via apt..."
+    run_cmd apt update -y
+    run_cmd apt install -y software-properties-common
+    run_cmd add-apt-repository -y ppa:neovim-ppa/unstable
+    run_cmd apt update -y
+    run_cmd apt install -y neovim git
+  else
     echo "⬇️  Installing Neovim AppImage..."
     mkdir -p "$BIN_DIR"
     curl -L "$APPIMAGE_URL" -o "$BIN_DIR/nvim"
     chmod u+x "$BIN_DIR/nvim"
     
-    # Ensure .local/bin is in PATH
     if ! echo "$PATH" | grep -q "$HOME/.local/bin"; then
-      echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+      if [ -f "$HOME/.bashrc" ]; then
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+      elif [ -f "$HOME/.profile" ]; then
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.profile"
+      else
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+      fi
       export PATH="$HOME/.local/bin:$PATH"
     fi
-  else
-    echo "⬇️  Installing Neovim via APT..."
-    sudo apt install -y software-properties-common
-    sudo add-apt-repository -y ppa:neovim-ppa/unstable
-    sudo apt update -y
-    sudo apt install -y neovim
   fi
   echo "✅ Neovim installed successfully!"
 }
@@ -104,13 +108,12 @@ cleanup() {
 # --- Verify ---
 verify_install() {
   echo "🔍 Verifying installation..."
-  nvim_version=$(nvim --version | head -n 1 || true)
+  nvim_version=$(nvim --version 2>/dev/null | head -n 1 || echo "Neovim")
   echo "✅ Installed: $nvim_version"
   echo "🎉 All done! Run 'nvim' to start Neovim."
 }
 
 # --- Run Steps ---
-install_dependencies
 install_neovim
 backup_existing_config
 clone_repo
