@@ -38,8 +38,7 @@ A minimal, fast, and modern Neovim configuration with a dark theme, transparent 
 ### Ubuntu
 
 ```bash
-git clone https://github.com/Katestheimeno/nvim_minimal.git
-./install.sh # if there is a permission issue run: chmod +x install.sh
+curl -LsSf https://raw.githubusercontent.com/Katestheimeno/nvim_minimal/main/install.sh | sh
 ```
 
 ---
