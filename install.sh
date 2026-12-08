@@ -35,6 +35,9 @@ run_cmd() {
 
 # --- Install Neovim ---
 install_neovim() {
+  # Ensure common user/custom binary paths are checked in non-interactive sh
+  export PATH="$HOME/.local/bin:/usr/local/bin:/opt/nvim/bin:/opt/nvim-linux64/bin:$PATH"
+
   if command -v nvim >/dev/null 2>&1; then
     echo "✅ Neovim is already installed ($(nvim --version | head -n 1)). Skipping installation..."
     return 0
