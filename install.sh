@@ -18,15 +18,6 @@ else
   OS="unknown"
 fi
 
-# --- Determine install method ---
-if [ "$OS" = "ubuntu" ] || [ "$OS" = "debian" ]; then
-  echo "🐧 Ubuntu/Debian detected. Installing Neovim via apt..."
-  INSTALL_METHOD="apt"
-else
-  echo "⚠️  Non-Ubuntu/Debian system detected ($OS). Will attempt AppImage install..."
-  INSTALL_METHOD="appimage"
-fi
-
 # --- Check if running as root ---
 if [ "$(id -u)" -eq 0 ]; then
   echo "⚠️  Please don't run this script as root. Exiting..."
@@ -44,15 +35,20 @@ run_cmd() {
 
 # --- Install Neovim ---
 install_neovim() {
-  if [ "$INSTALL_METHOD" = "apt" ]; then
-    echo "⬇️  Installing Neovim via apt..."
+  if command -v nvim >/dev/null 2>&1; then
+    echo "✅ Neovim is already installed ($(nvim --version | head -n 1)). Skipping installation..."
+    return 0
+  fi
+
+  if [ "$OS" = "ubuntu" ] || [ "$OS" = "debian" ]; then
+    echo "🐧 Ubuntu/Debian detected. Installing Neovim via apt..."
     run_cmd apt update -y
     run_cmd apt install -y software-properties-common
     run_cmd add-apt-repository -y ppa:neovim-ppa/unstable
     run_cmd apt update -y
     run_cmd apt install -y neovim git
   else
-    echo "⬇️  Installing Neovim AppImage..."
+    echo "⚠️  Non-Ubuntu/Debian system detected ($OS). Attempting AppImage install..."
     mkdir -p "$BIN_DIR"
     curl -L "$APPIMAGE_URL" -o "$BIN_DIR/nvim"
     chmod u+x "$BIN_DIR/nvim"
@@ -86,6 +82,10 @@ backup_existing_config() {
 
 # --- Clone config ---
 clone_repo() {
+  if ! command -v git >/dev/null 2>&1; then
+    echo "❌ Error: git is required to clone the configuration but is not installed."
+    exit 1
+  fi
   echo "📥 Cloning minimal Neovim setup..."
   git clone --depth=1 "$REPO_URL" "$TMP_DIR"
 }
@@ -109,7 +109,7 @@ cleanup() {
 verify_install() {
   echo "🔍 Verifying installation..."
   nvim_version=$(nvim --version 2>/dev/null | head -n 1 || echo "Neovim")
-  echo "✅ Installed: $nvim_version"
+  echo "✅ Ready: $nvim_version"
   echo "🎉 All done! Run 'nvim' to start Neovim."
 }
 
